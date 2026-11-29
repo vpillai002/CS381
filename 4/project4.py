@@ -488,41 +488,55 @@ def print_instance(index: int, train_features: np.ndarray, train_labels: np.ndar
 
 
 def main() -> int:
+    # Define the command line interface using argparse standard library.
     parser = argparse.ArgumentParser(description=__doc__)
+    # Create mutually exclusive options.
     choice = parser.add_mutually_exclusive_group()
+    # Defines a command line option.
     choice.add_argument("--summary", action="store_true",
                         help="print accuracy, confusion matrices, and CPU times")
     choice.add_argument("--instance", type=int, metavar="J",
                         help="classify dataset instance J (1-based, 1 through 12000)")
+    # Reads the command line.
     args = parser.parse_args()
 
     try:
+        # load_dataset() defined in project to load CSV
         train_features, train_labels = load_dataset(TRAIN_FILE)
         test_features, test_labels = load_dataset(TEST_FILE)
         if train_features.shape[1] != test_features.shape[1]:
             raise ValueError("Training and test files have different feature counts")
         if args.summary:
+            # print_summary() runs summary evaluation.
             print_summary(train_features, train_labels, test_features, test_labels)
         elif args.instance is not None:
+            # print_instance classifies one example - defined above.
             print_instance(args.instance, train_features, train_labels,
                            test_features, test_labels)
         else:
             print("1. Summary of all classifiers")
             print("2. Classify one instance")
+            # input() is python built in to read input.
             option = input("Choose 1 or 2: ").strip()
             if option == "1":
+                # Runs summary evaluation - defined above.
                 print_summary(train_features, train_labels, test_features, test_labels)
             elif option == "2":
+                # convert text to an integer.
                 index = int(input("Enter instance number (1-12000): ").strip())
+                # print_instance() classifies one example - defined above
                 print_instance(index, train_features, train_labels,
                                test_features, test_labels)
             else:
+                # raise ValueError() is python built in for invalid input.
                 raise ValueError("Choose 1 or 2")
     except (OSError, ValueError, EOFError) as error:
+        # print() is python built in to display output.
         print(f"Error: {error}", file=sys.stderr)
         return 2
     return 0
 
 
 if __name__ == "__main__":
+    # SystemExit() is pythong built in and exits with status code.
     raise SystemExit(main())
