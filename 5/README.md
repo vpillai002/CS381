@@ -13,7 +13,7 @@ The network is intended to:
 5. Produce 10 output values, one for each digit from 0 through 9.
 6. Use softmax, minibatch training, shuffled examples, epoch evaluation, and confusion-matrix reporting.
 
-The implementation is being developed incrementally. The current code includes convolution, application of all 20 filters, and loading the supplied filters. Training and the complete data pipeline are still to be implemented.
+The implementation is being developed incrementally. The current code includes convolution, application of all 20 filters, filter loading, and training-data loading. The neural-network training portion is still to be implemented.
 
 ## Directory contents
 
@@ -25,7 +25,7 @@ cs381-project5-data-files/
 └── filters.txt
 ```
 
-Each training CSV contains 999 examples, and each validation CSV contains 249 examples. Each row contains 785 comma-separated values:
+Each training CSV contains 1,000 examples, and each validation CSV contains 250 examples. Each row contains 785 comma-separated values:
 
 - The first value is the digit label.
 - The remaining 784 values are the 28×28 image pixels.
@@ -65,7 +65,7 @@ From this directory, with the virtual environment activated:
 python project5.py
 ```
 
-The current version runs dimension checks using a synthetic 28×28 image and then loads `filters.txt`. It should report shapes including:
+The current version runs dimension checks using a synthetic 28×28 image, loads the filters, and loads the combined training data. It should report shapes including:
 
 ```text
 Image shape: (28, 28)
@@ -73,6 +73,8 @@ Filter shape: (20, 9, 9)
 Feature map shape: (20, 20)
 Feature maps shape: (20, 20, 20)
 Loaded filters shape: (20, 9, 9)
+Training images shape: (10000, 28, 28)
+Training labels shape: (10000,)
 ```
 
 ## Development status
@@ -82,7 +84,9 @@ Loaded filters shape: (20, 9, 9)
 - [x] Apply one filter without padding
 - [x] Apply all 20 filters
 - [x] Load the supplied filters
-- [ ] Load training and validation CSV files
+- [x] Load individual digit CSV files
+- [x] Combine the ten training files into one training set
+- [ ] Load and combine the validation files
 - [ ] Flatten feature maps
 - [ ] Implement the hidden layer and output layer
 - [ ] Implement softmax and training updates
