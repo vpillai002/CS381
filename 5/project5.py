@@ -19,7 +19,11 @@ def apply_all_filters(image: np.ndarray, filters: np.ndarray) -> np.ndarray:
 
     return feature_maps
 
-    
+def load_filters(file_path: str) -> np.ndarray:
+    filter_table = np.loadtxt(file_path, comments="#")
+    filters = filter_table.reshape(9,9,20)
+    filters = filters.transpose(2,0,1)
+    return filters    
 
 def main() -> None:
     # A blank 28X28 image with a centered 9X9 square
@@ -40,6 +44,12 @@ def main() -> None:
     feature_maps = apply_all_filters(image, filters)
 
     print("Feature maps shape:", feature_maps.shape)
+
+    filters_path = ("cs381-project5-data-files/filters.txt")
+
+    filters = load_filters(filters_path)
+
+    print("Loaded filters shape:", filters.shape)
 
 
 if __name__ == "__main__":
