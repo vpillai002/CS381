@@ -1,5 +1,10 @@
 # CS381 Project 5
 
+## Group Members
+
+- Will Meyer
+- Vishnu Pillai
+
 This project implements a small convolutional neural network for recognizing handwritten digits from MNIST-style 28×28 grayscale images.
 
 ## Project goal
@@ -13,7 +18,7 @@ The network is intended to:
 5. Produce 10 output values, one for each digit from 0 through 9.
 6. Use softmax, minibatch training, shuffled examples, epoch evaluation, and confusion-matrix reporting.
 
-The implementation is being developed incrementally. The current code includes convolution, application of all 20 filters, filter loading, and training-data loading.
+The current code implements the CNN training and test-evaluation workflow described below.
 
 ## Directory contents
 
@@ -140,25 +145,27 @@ Shuffle training data
 Create minibatches
    ↓
 For one image:
-    28×28 image
-       ↓
-    20 convolution filters
-       ↓
-    20×20×20 feature maps
-       ↓
-    flatten to 8,000 values
-       ↓
-    hidden layer with k neurons
-       ↓
-    ReLU activation
-       ↓
-    10 output logits
-       ↓
-    softmax probabilities
-       ↓
-    cross-entropy loss
-       ↓
-    update output and hidden weights
+   28×28 image
+      ↓
+   20 convolution filters
+      ↓
+   20×20×20 feature maps
+      ↓
+   ReLU on feature maps
+      ↓
+   flatten to 8,000 values
+      ↓
+   hidden layer with k neurons
+      ↓
+   ReLU on hidden values
+      ↓
+   10 output logits
+      ↓
+   softmax probabilities
+      ↓
+   cross-entropy loss
+      ↓
+   update fully connected weights
 ```
 
 
@@ -187,13 +194,21 @@ deactivate
 
 ## Run the project
 
+The program reports the following:
+
+- Training loss after each epoch
+- Test loss, accuracy, and classification error after each epoch
+- Lowest test error across all epochs
+- Confusion matrix from the epoch with the lowest test error
+- Total CPU time
+
 From this directory, with the virtual environment activated:
 
 ```bash
 python project5.py
 ```
 
-Enter the desired number of epochs, the hidden layer size and the minibatch size:
+The program prompts for:
 
 ```text
 Enter number of epochs (e):
@@ -201,19 +216,9 @@ Enter hidden-layer size (k):
 Enter minibatch size (m):
 ```
 
-The project uses the supplied `valid*.csv` files as the project's test set.
+The project brief refers to these files as the test set. The supplied files are named `valid0.csv` through `valid9.csv`, so the program loads them as the test data.
 
-The current version runs dimension checks using a synthetic 28×28 image, loads the filters, and loads the combined training data. It should report shapes including:
-
-```text
-Image shape: (28, 28)
-Filter shape: (20, 9, 9)
-Feature map shape: (20, 20)
-Feature maps shape: (20, 20, 20)
-Loaded filters shape: (20, 9, 9)
-Training images shape: (10000, 28, 28)
-Training labels shape: (10000,)
-```
+The program loads the supplied filters and training/test data, trains the CNN for the requested number of epochs, and reports the lowest test error, the corresponding confusion matrix, and total CPU time.
 
 ## Development status
 
@@ -224,7 +229,7 @@ Training labels shape: (10000,)
 - [x] Load the supplied filters
 - [x] Load individual digit CSV files
 - [x] Combine the ten training files into one training set
-- [x] Load and combine the validation files
+- [x] Load and combine the test files supplied as `valid*.csv`
 - [x] Flatten feature maps
 - [x] Implement the hidden layer and output layer
 - [x] Implement softmax and loss calculation
@@ -233,7 +238,7 @@ Training labels shape: (10000,)
 - [x] Shuffle training data
 - [x] Create minibatches
 - [x] Train for a full epoch using all training data
-- [x] Evaluate the test set
+- [x] Evaluate the test set after each epoch
 - [x] Calculate classification error
 - [x] Report the lowest test error
 - [x] Add confusion-matrix reporting
@@ -241,7 +246,9 @@ Training labels shape: (10000,)
 
 ### Example result
 
-Using:
+Results are from a run with 2 epochs, 50 hidden neurons, and minibatches of size 32.
+
+The program produced:
 
 ```text
 epochs: 2
