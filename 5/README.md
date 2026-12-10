@@ -166,6 +166,14 @@ Converts the ten output logits into probabilities. The probabilities add up to 1
 
 - Shuffles the training data, divides it into minibatches, trains on each minibatch, and returns the average loss for the epoch. It has currently been tested on a small subset of the training data.
 
+23. `train_one_epoch(...)`
+
+- Shuffles the training data, divides it into minibatches, trains on every minibatch, and returns the average training loss for the epoch.
+
+24. `evaluate_model(...)`
+
+- Runs the trained model on a dataset without updating any weights. It returns the average loss and classification accuracy.
+
 ## The Major Pipeline So Far:
 
 ```text
@@ -264,6 +272,15 @@ Training labels shape: (10000,)
 - [x] Create minibatches
 - [x] Train on one minibatch
 - [x] Test the epoch-training loop on a small subset
-- [ ] Train for a full epoch using all training data
-- [ ] Evaluate the validation set
+- [X] Train for a full epoch using all training data
+- [X] Evaluate the validation set
 - [ ] Add confusion-matrix reporting
+
+### Current result
+
+After one full training epoch:
+
+- Training loss: approximately 0.963
+- Validation loss: approximately 0.480
+- Validation accuracy: approximately 87.2%
+- Runtime: approximately 2 minutes 17 seconds on the local machine

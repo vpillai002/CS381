@@ -1,5 +1,7 @@
 import numpy as np
 from pathlib import Path
+import argparse
+import time
 
 def apply_filter(image: np.ndarray, filter_: np.ndarray) -> np.ndarray:
     output = np.zeros((20,20))
@@ -84,37 +86,13 @@ def cross_entropy_loss(
         probabilities: np.ndarray,
         label: int
 ) -> float:
-    return -np.log(probabilities[label])
-
-def update_output_layer(
-    hidden_values: np.ndarray,
-    probabilities: np.ndarray,
-    label: int,
-    output_weights: np.ndarray,
-    output_biases: np.ndarray,
-    learning_rate: float
-) -> tuple[np.ndarray, np.ndarray]:
-    output_gradient = probabilities.copy()
-    output_gradient[label] -= 1
-
-    output_weight_gradient = np.outer(
-        hidden_values,
-        output_gradient
+    probability = np.clip(
+        probabilities[label],
+        1e-12,
+        1.0
     )
 
-    output_bias_gradient = output_gradient
-
-    output_weights = (
-        output_weights
-        - learning_rate * output_weight_gradient
-    )
-
-    output_biases = (
-        output_biases
-        - learning_rate * output_bias_gradient
-    )
-
-    return output_weights, output_biases
+    return -np.log(probability)
 
 def shuffle_data(
         images: np.ndarray,
@@ -138,43 +116,6 @@ def create_minibatches(
             labels[start:end]
         )
 
-def update_hidden_layer(
-    flattened: np.ndarray,
-    hidden_values: np.ndarray,
-    probabilities: np.ndarray,
-    label: int,
-    output_weights: np.ndarray,
-    hidden_weights: np.ndarray,
-    hidden_biases: np.ndarray,
-    learning_rate: float
-) -> tuple[np.ndarray, np.ndarray]:
-
-    output_gradient = probabilities.copy()
-    output_gradient[label] -= 1
-
-    # Send the output error backward to the hidden layer
-    hidden_gradient = output_gradient @ output_weights.T
-
-    # ReLU only passes gradients through active neurons
-    hidden_gradient[hidden_values <= 0] = 0
-
-    hidden_weight_gradient = np.outer(
-        flattened,
-        hidden_gradient
-    )
-
-    hidden_bias_gradient = hidden_gradient
-
-    hidden_weights -= (
-        learning_rate * hidden_weight_gradient
-    )
-
-    hidden_biases -= (
-        learning_rate * hidden_bias_gradient
-    )
-
-    return hidden_weights, hidden_biases
-
 def forward_pass(
     image: np.ndarray,
     filters: np.ndarray,
@@ -187,6 +128,7 @@ def forward_pass(
     image = image / 255.0
 
     feature_maps = apply_all_filters(image, filters)
+    feature_maps = relu(feature_maps)
     flattened = flatten_feature_maps(feature_maps)
 
     hidden_values = hidden_layer(
@@ -347,7 +289,103 @@ def train_one_epoch(
         average_loss
     )
 
-def main() -> None:
+def evaluate_model(
+    images,
+    labels,
+    filters,
+    hidden_weights,
+    hidden_biases,
+    output_weights,
+    output_biases
+):
+    total_loss = 0.0
+    correct = 0
+    predictions = []
+
+    for image, label in zip(images, labels):
+        _, _, probabilities = forward_pass(
+            image,
+            filters,
+            hidden_weights,
+            hidden_biases,
+            output_weights,
+            output_biases
+        )
+
+        total_loss += cross_entropy_loss(
+            probabilities,
+            label
+        )
+
+        prediction = np.argmax(probabilities)
+        predictions.append(prediction)
+
+        if prediction == label:
+            correct += 1
+
+    predictions = np.array(predictions)
+
+    average_loss = total_loss / len(images)
+    accuracy = correct / len(images)
+    matrix = build_confusion_matrix(labels, predictions)
+
+    return average_loss, accuracy, matrix
+
+def build_confusion_matrix(
+    true_labels: np.ndarray,
+    predicted_labels: np.ndarray
+) -> np.ndarray:
+    matrix = np.zeros((10, 10), dtype=int)
+
+    for true_label, predicted_label in zip(
+        true_labels,
+        predicted_labels
+    ):
+        matrix[true_label, predicted_label] += 1
+
+    return matrix
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Train the Project 5 convolutional neural network."
+    )
+
+    parser.add_argument(
+        "epochs",
+        type=int,
+        help="number of training epochs"
+    )
+
+    parser.add_argument(
+        "hidden_size",
+        type=int,
+        help="number of hidden-layer neurons"
+    )
+
+    parser.add_argument(
+        "batch_size",
+        type=int,
+        help="minibatch size"
+    )
+
+    return parser.parse_args()
+
+
+def cli() -> None:
+    args = parse_args()
+
+    main(
+        args.epochs,
+        args.hidden_size,
+        args.batch_size
+    )
+
+def main(
+        epochs: int,
+        hidden_size: int,
+        batch_size: int
+) -> None:
+    start_cpu_time = time.process_time()
     # A blank 28X28 image with a centered 9X9 square
     image = np.zeros((28,28))
     image[10:19, 10:19] = 1.0
@@ -402,7 +440,7 @@ def main() -> None:
 
     print("flattened feature maps shape:", flattened.shape)
 
-    k = 50
+    k = hidden_size
     rng = np.random.default_rng(0)
 
     hidden_weights = rng.normal(
@@ -437,68 +475,60 @@ def main() -> None:
     print("Probability total:", probabilities.sum())
     print("Loss:", loss)
 
-    learning_rate = 0.01  
+    learning_rate = 0.01
 
-    rng = np.random.default_rng(0)
+    best_validation_loss = float("inf")
+    best_confusion = None
 
-    shuffled_images, shuffled_labels = shuffle_data(
-        train_images,
-        train_labels,
-        rng
-    )
+    for epoch in range(epochs):
+        (
+            hidden_weights,
+            hidden_biases,
+            output_weights,
+            output_biases,
+            training_loss
+        ) = train_one_epoch(
+            train_images,
+            train_labels,
+            filters,
+            hidden_weights,
+            hidden_biases,
+            output_weights,
+            output_biases,
+            batch_size=batch_size,
+            learning_rate=learning_rate,
+            rng=rng
+        )
 
-    print("Shuffled images shape:", shuffled_images.shape)
-    print("shuffled labels shape:", shuffled_labels.shape)
+        (
+            validation_loss,
+            validation_accuracy,
+            confusion
+        ) = evaluate_model(
+            valid_images,
+            valid_labels,
+            filters,
+            hidden_weights,
+            hidden_biases,
+            output_weights,
+            output_biases
+        )
 
-    batch_size = 32
+        print(f"Epoch {epoch + 1}/{epochs}")
+        print("Training loss:", training_loss)
+        print("Validation loss:", validation_loss)
+        print("Validation accuracy:", validation_accuracy)
 
-    batches = create_minibatches(
-        shuffled_images,
-        shuffled_labels,
-        batch_size
-    )
+        if validation_loss < best_validation_loss:
+            best_validation_loss = validation_loss
+            best_confusion = confusion.copy()
 
-    first_batch_images, first_batch_labels = next(batches)
+    print("Lowest validation loss:", best_validation_loss)
+    print("Confusion matrix at lowest loss:")
+    print(best_confusion)
 
-    print("First batch images shape:", first_batch_images.shape)
-    print("First batch labels shape:", first_batch_labels.shape)
-
-    hidden_weights, hidden_biases, output_weights, output_biases, batch_loss = train_one_batch(
-        first_batch_images,
-        first_batch_labels,
-        filters,
-        hidden_weights,
-        hidden_biases,
-        output_weights,
-        output_biases,
-        learning_rate
-    )
-
-    print("First batch loss:", batch_loss)
-
-    test_images = train_images[:64]
-    test_labels = train_labels[:64]
-
-    (
-        hidden_weights,
-        hidden_biases,
-        output_weights,
-        output_biases,
-        epoch_loss
-    ) = train_one_epoch(
-        test_images,
-        test_labels,
-        filters,
-        hidden_weights,
-        hidden_biases,
-        output_weights,
-        output_biases,
-        batch_size=32,
-        learning_rate=0.01,
-        rng=rng
-    )
-
-    print("Test epoch loss:", epoch_loss)
+    cpu_time = time.process_time() - start_cpu_time
+    print("CPU time:", cpu_time)
 
 if __name__ == "__main__":
-    main()
+    cli()
