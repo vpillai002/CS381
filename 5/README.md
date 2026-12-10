@@ -6,14 +6,14 @@ This project implements a small convolutional neural network for recognizing han
 
 The network is intended to:
 
-1. Apply 20 learned 9×9 filters to each 28×28 image.
+1. Apply 20 provided 9×9 filters to each 28×28 image.
 2. Produce 20 feature maps of size 20×20.
 3. Flatten the feature maps into 8,000 values.
 4. Pass those values through a hidden layer with `k` neurons.
 5. Produce 10 output values, one for each digit from 0 through 9.
 6. Use softmax, minibatch training, shuffled examples, epoch evaluation, and confusion-matrix reporting.
 
-The implementation is being developed incrementally. The current code includes convolution, application of all 20 filters, filter loading, and training-data loading. The neural-network training portion is still to be implemented.
+The implementation is being developed incrementally. The current code includes convolution, application of all 20 filters, filter loading, and training-data loading.
 
 ## Directory contents
 
@@ -36,143 +36,95 @@ The files are separated by digit, so `train3.csv` and `valid3.csv` contain examp
 
 ## Functions
 
-1. `apply_filter(image, filter_)`
+### Data loading
 
-- Applies one 9 X 9 filter to a 28 X 28 image. It slides across the image and produces one 20 X 20 feature map.
+- `load_digit_file(file_path)`
 
-2. `apply_all_filters(image, filters)`
+  Loads one CSV file and separates its labels from its 28×28 images.
 
-- Applies all 20 filters to one image by repeatedly calling apply_filter()
+- `load_dataset(data_directory, split)`
 
-Output shape:
+  Loads and combines the ten digit files for either the training set or the test set.
 
-```text
-(20, 20, 20)
-```
+- `load_filters(file_path)`
 
-3. `load_filters(file_path)`
+  Loads the 20 provided 9×9 convolution filters.
 
-- Loads the supplied values from filters.txt, reshapes them, and returns:
+### CNN and prediction
 
-```text
-(20, 9, 9)
-```
+- `apply_filter(image, filter_)`
 
-4. `load_digit_file(file_path)`
+  Applies one 9×9 filter to a 28×28 image and produces a 20×20 feature map.
 
-- Loads one CSV file, separates the label column from the 784 pixel values, and reshapes the pixels into 28 x 28 images.
+- `apply_all_filters(image, filters)`
 
-For `train0.csv`:
+  Applies all 20 filters and produces a 20×20×20 collection of feature maps.
 
-```text
-images: (1000, 28, 28)
-labels: (1000,)
-```
+- `relu(values)`
 
-5. `load_dataset(data_directory, split)`
+  Replaces negative values with zero.
 
-- Loads all ten files for a split, such as `train0.csv` through `train9.csv`, and combines them into one dataset.
+- `flatten_feature_maps(feature_maps)`
 
-Training output:
+  Converts the feature maps into an 8,000-value vector.
 
-```text
-images: (10000, 28, 28)
-labels: (10000,)
-```
+- `hidden_layer(inputs, weights, biases)`
 
-If can also be used for the validation files with:
+  Computes the hidden-layer values and applies ReLU.
 
-```python
-load_dataset(data_directory, "valid")
-```
+- `output_layer(hidden_values, weights, biases)`
 
-6. `flatten_feature_maps(feature_maps)`
+  Computes the ten output logits.
 
-- Converts one image's feature maps from:
+- `softmax(logits)`
 
-```text
-(20, 20, 20)
-```
+  Converts the ten logits into probabilities.
 
-into:
+- `forward_pass(...)`
 
-```text
-(8000,)
-```
+  Runs one image through convolution, ReLU, flattening, the fully connected layers, and softmax.
 
-7. `main()`
+### Loss and batching
 
-Runs the current tests and demonstrations: creates the synthetic image, applies filters, loads the supplied filters, and load the data.
+- `cross_entropy_loss(probabilities, label)`
 
-8. `relu(values)`
+  Measures how far the predicted probability distribution is from the correct label.
 
-- Applies the ReLU activation function. Negative values become zero, while positive values remain unchanged.
+- `shuffle_data(images, labels, rng)`
 
-9 `hidden_layer(inputs, weights, biases)`
+  Randomly shuffles images and labels using the same permutation.
 
-- Computes the hidden layer values by multiplying the flattened feature vector by the hidden-layer weights, adding the biases, and applying ReLU. The hidden layer contains `k` neurons.
+- `create_minibatches(images, labels, batch_size)`
 
-10. `output_layer(hidden_values, weights, biases)`
+  Divides the shuffled data into minibatches.
 
-- Computes the 10 output logits by multiplying the hidden-layer values by the output weights and adding the output biases. Each output corresponds to one digit from 0 through 9. Softmax will convert these logits into probabilities.
+### Training
 
-11. `softmax(logits)`
+- `train_one_batch(...)`
 
-Converts the ten output logits into probabilities. The probabilities add up to 1, and the largest probability represents the network's predicted digit.
+  Computes averaged gradients for one minibatch and updates the fully connected weights.
 
-12. `cross_entropy_loss(probabilities, label)`
+- `train_one_epoch(...)`
 
-- Measures how incorrect a prediction is. The loss is small when the correct digit has a high probability and large when the correct digit has a low probability.
+  Shuffles the training data and trains on every minibatch for one epoch.
 
-13. 
+### Evaluation and program control
 
-- `update_output_layer(hidden_values, probabilities, label, output_weights, output_biases, learning_rate)`
+- `build_confusion_matrix(true_labels, predicted_labels)`
 
-  Updates the output-layer weights and biases after one prediction. It compares the predicted probabilities with the correct label, calculates the output-layer gradients, and adjusts the parameters using the learning rate.
+  Counts predictions by true digit and predicted digit.
 
-  14. `update_hidden_layer(...)`
+- `evaluate_model(...)`
 
-  -Sends the output error backward through the output weights, applies the ReLU rule, and updates the hidden-layer weights and biases.
+  Computes test loss, accuracy, predictions, and the confusion matrix without updating weights.
 
-15. `shuffle_data(images, labels, rng)`
+- `get_user_parameters()`
 
-- Randomly reorders the images and labels using the same permutation so that each image remains matched with its label.
+  Prompts the user for the number of epochs, hidden neurons, and minibatch size.
 
-16. `create_minibatches(images, labels, batch_size)`
+- `main()`
 
-- Produces smaller groups of images and labels for minibatch processing without loading duplicate copies into memory.
-
-17. `forward_pass(...)`
-
-- Runs one image through the convolutional filters, flattening step, hidden layer, output layer, and softmax. It returns the intermediate values needed for loss calculation and training.
-
-18. `update_hidden_layer(...)`
-
-- Sends the prediction error backward through the output layer and updates the hidden-layer weights and biases.
-
-19. `train_one_batch(...)`
-
-- Processes one minibatch, averages the gradients from its images, and updates the hidden and output layers once.
-
-20. `shuffle_data(images, labels, rng)`
-
-- Randomly reorders the images and labels using the same permutation so that each image stays paired with its label.
-
-21. `create_minibatches(images, labels, batch_size)`
-
-- Divides the shuffled data into smaller groups for minibatch training.
-
-22. `train_one_epoch(...)`
-
-- Shuffles the training data, divides it into minibatches, trains on each minibatch, and returns the average loss for the epoch. It has currently been tested on a small subset of the training data.
-
-23. `train_one_epoch(...)`
-
-- Shuffles the training data, divides it into minibatches, trains on every minibatch, and returns the average training loss for the epoch.
-
-24. `evaluate_model(...)`
-
-- Runs the trained model on a dataset without updating any weights. It returns the average loss and classification accuracy.
+  Loads the data, initializes the model, trains for the requested epochs, evaluates the test set, and reports the required results.
 
 ## The Major Pipeline So Far:
 
@@ -241,6 +193,16 @@ From this directory, with the virtual environment activated:
 python project5.py
 ```
 
+Enter the desired number of epochs, the hidden layer size and the minibatch size:
+
+```text
+Enter number of epochs (e):
+Enter hidden-layer size (k):
+Enter minibatch size (m):
+```
+
+The project uses the supplied `valid*.csv` files as the project's test set.
+
 The current version runs dimension checks using a synthetic 28×28 image, loads the filters, and loads the combined training data. It should report shapes including:
 
 ```text
@@ -270,17 +232,29 @@ Training labels shape: (10000,)
 - [x] Implement hidden and output layer updates
 - [x] Shuffle training data
 - [x] Create minibatches
-- [x] Train on one minibatch
-- [x] Test the epoch-training loop on a small subset
-- [X] Train for a full epoch using all training data
-- [X] Evaluate the validation set
-- [ ] Add confusion-matrix reporting
+- [x] Train for a full epoch using all training data
+- [x] Evaluate the test set
+- [x] Calculate classification error
+- [x] Report the lowest test error
+- [x] Add confusion-matrix reporting
+- [x] Report total CPU time
 
-### Current result
+### Example result
 
-After one full training epoch:
+Using:
 
-- Training loss: approximately 0.963
-- Validation loss: approximately 0.480
-- Validation accuracy: approximately 87.2%
-- Runtime: approximately 2 minutes 17 seconds on the local machine
+```text
+epochs: 2
+hidden-layer size: 50
+minibatch size: 32
+```
+
+The program produced:
+
+```text
+Lowest test error: 0.0984
+Test accuracy at lowest error: 90.16%
+CPU time: approximately 272 seconds
+```
+
+Results may vary depending on the selected parameters and the computer used to run the program.
