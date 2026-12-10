@@ -138,6 +138,215 @@ def create_minibatches(
             labels[start:end]
         )
 
+def update_hidden_layer(
+    flattened: np.ndarray,
+    hidden_values: np.ndarray,
+    probabilities: np.ndarray,
+    label: int,
+    output_weights: np.ndarray,
+    hidden_weights: np.ndarray,
+    hidden_biases: np.ndarray,
+    learning_rate: float
+) -> tuple[np.ndarray, np.ndarray]:
+
+    output_gradient = probabilities.copy()
+    output_gradient[label] -= 1
+
+    # Send the output error backward to the hidden layer
+    hidden_gradient = output_gradient @ output_weights.T
+
+    # ReLU only passes gradients through active neurons
+    hidden_gradient[hidden_values <= 0] = 0
+
+    hidden_weight_gradient = np.outer(
+        flattened,
+        hidden_gradient
+    )
+
+    hidden_bias_gradient = hidden_gradient
+
+    hidden_weights -= (
+        learning_rate * hidden_weight_gradient
+    )
+
+    hidden_biases -= (
+        learning_rate * hidden_bias_gradient
+    )
+
+    return hidden_weights, hidden_biases
+
+def forward_pass(
+    image: np.ndarray,
+    filters: np.ndarray,
+    hidden_weights: np.ndarray,
+    hidden_biases: np.ndarray,
+    output_weights: np.ndarray,
+    output_biases: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+
+    image = image / 255.0
+
+    feature_maps = apply_all_filters(image, filters)
+    flattened = flatten_feature_maps(feature_maps)
+
+    hidden_values = hidden_layer(
+        flattened,
+        hidden_weights,
+        hidden_biases
+    )
+
+    logits = output_layer(
+        hidden_values,
+        output_weights,
+        output_biases
+    )
+
+    probabilities = softmax(logits)
+
+    return flattened, hidden_values, probabilities
+
+def train_one_batch(
+    batch_images,
+    batch_labels,
+    filters,
+    hidden_weights,
+    hidden_biases,
+    output_weights,
+    output_biases,
+    learning_rate
+):
+    hidden_weight_gradient = np.zeros_like(hidden_weights)
+    hidden_bias_gradient = np.zeros_like(hidden_biases)
+    output_weight_gradient = np.zeros_like(output_weights)
+    output_bias_gradient = np.zeros_like(output_biases)
+
+    total_loss = 0.0
+
+    for image, label in zip(batch_images, batch_labels):
+        flattened, hidden_values, probabilities = forward_pass(
+            image,
+            filters,
+            hidden_weights,
+            hidden_biases,
+            output_weights,
+            output_biases
+        )
+
+        total_loss += cross_entropy_loss(
+            probabilities,
+            label
+        )
+
+        output_gradient = probabilities.copy()
+        output_gradient[label] -= 1
+
+        output_weight_gradient += np.outer(
+            hidden_values,
+            output_gradient
+        )
+        output_bias_gradient += output_gradient
+
+        hidden_gradient = output_gradient @ output_weights.T
+        hidden_gradient[hidden_values <= 0] = 0
+
+        hidden_weight_gradient += np.outer(
+            flattened,
+            hidden_gradient
+        )
+        hidden_bias_gradient += hidden_gradient
+
+    batch_size = len(batch_images)
+
+    hidden_weights -= (
+        learning_rate
+        * hidden_weight_gradient
+        / batch_size
+    )
+
+    hidden_biases -= (
+        learning_rate
+        * hidden_bias_gradient
+        / batch_size
+    )
+
+    output_weights -= (
+        learning_rate
+        * output_weight_gradient
+        / batch_size
+    )
+
+    output_biases -= (
+        learning_rate
+        * output_bias_gradient
+        / batch_size
+    )
+
+    average_loss = total_loss / batch_size
+
+    return (
+        hidden_weights,
+        hidden_biases,
+        output_weights,
+        output_biases,
+        average_loss
+    )
+
+def train_one_epoch(
+    train_images,
+    train_labels,
+    filters,
+    hidden_weights,
+    hidden_biases,
+    output_weights,
+    output_biases,
+    batch_size,
+    learning_rate,
+    rng
+):
+    shuffled_images, shuffled_labels = shuffle_data(
+        train_images,
+        train_labels,
+        rng
+    )
+
+    losses = []
+
+    batches = create_minibatches(
+        shuffled_images,
+        shuffled_labels,
+        batch_size
+    )
+
+    for batch_images, batch_labels in batches:
+        (
+            hidden_weights,
+            hidden_biases,
+            output_weights,
+            output_biases,
+            batch_loss
+        ) = train_one_batch(
+            batch_images,
+            batch_labels,
+            filters,
+            hidden_weights,
+            hidden_biases,
+            output_weights,
+            output_biases,
+            learning_rate
+        )
+
+        losses.append(batch_loss)
+
+    average_loss = np.mean(losses)
+
+    return (
+        hidden_weights,
+        hidden_biases,
+        output_weights,
+        output_biases,
+        average_loss
+    )
+
 def main() -> None:
     # A blank 28X28 image with a centered 9X9 square
     image = np.zeros((28,28))
@@ -206,47 +415,29 @@ def main() -> None:
     )
     output_biases = np.zeros(10)
 
-    # Test one real trainging image
-    image = train_images[0] / 255.0
+    # Test one real training image using the reusable forward pass
+    image = train_images[0]
     label = train_labels[0]
 
-    feature_maps = apply_all_filters(image, filters)
-    flattened = flatten_feature_maps(feature_maps)
-
-    hidden_values = hidden_layer(
-        flattened,
+    flattened, hidden_values, probabilities = forward_pass(
+        image,
+        filters,
         hidden_weights,
-        hidden_biases
-    )
-
-    logits = output_layer(
-        hidden_values,
+        hidden_biases,
         output_weights,
         output_biases
     )
 
-    probabilities = softmax(logits)
-    loss = cross_entropy_loss(probabilities, label)
+    loss = cross_entropy_loss(
+        probabilities,
+        label
+    )
 
     print("Probabilities shape:", probabilities.shape)
     print("Probability total:", probabilities.sum())
     print("Loss:", loss)
 
-    learning_rate = 0.01
-
-    old_output_weights = output_weights.copy()
-
-    output_weights, output_biases = update_output_layer(
-        hidden_values,
-        probabilities,
-        label,
-        output_weights,
-        output_biases,
-        learning_rate
-    )    
-
-    print("Output weights changed:", 
-          not np.array_equal(old_output_weights, output_weights))
+    learning_rate = 0.01  
 
     rng = np.random.default_rng(0)
 
@@ -257,7 +448,7 @@ def main() -> None:
     )
 
     print("Shuffled images shape:", shuffled_images.shape)
-    print("shuffled labels shape:", shuffled_images.shape)
+    print("shuffled labels shape:", shuffled_labels.shape)
 
     batch_size = 32
 
@@ -271,6 +462,43 @@ def main() -> None:
 
     print("First batch images shape:", first_batch_images.shape)
     print("First batch labels shape:", first_batch_labels.shape)
+
+    hidden_weights, hidden_biases, output_weights, output_biases, batch_loss = train_one_batch(
+        first_batch_images,
+        first_batch_labels,
+        filters,
+        hidden_weights,
+        hidden_biases,
+        output_weights,
+        output_biases,
+        learning_rate
+    )
+
+    print("First batch loss:", batch_loss)
+
+    test_images = train_images[:64]
+    test_labels = train_labels[:64]
+
+    (
+        hidden_weights,
+        hidden_biases,
+        output_weights,
+        output_biases,
+        epoch_loss
+    ) = train_one_epoch(
+        test_images,
+        test_labels,
+        filters,
+        hidden_weights,
+        hidden_biases,
+        output_weights,
+        output_biases,
+        batch_size=32,
+        learning_rate=0.01,
+        rng=rng
+    )
+
+    print("Test epoch loss:", epoch_loss)
 
 if __name__ == "__main__":
     main()

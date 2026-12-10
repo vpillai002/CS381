@@ -130,13 +130,75 @@ Converts the ten output logits into probabilities. The probabilities add up to 1
 
   Updates the output-layer weights and biases after one prediction. It compares the predicted probabilities with the correct label, calculates the output-layer gradients, and adjusts the parameters using the learning rate.
 
+  14. `update_hidden_layer(...)`
+
+  -Sends the output error backward through the output weights, applies the ReLU rule, and updates the hidden-layer weights and biases.
+
+15. `shuffle_data(images, labels, rng)`
+
+- Randomly reorders the images and labels using the same permutation so that each image remains matched with its label.
+
+16. `create_minibatches(images, labels, batch_size)`
+
+- Produces smaller groups of images and labels for minibatch processing without loading duplicate copies into memory.
+
+17. `forward_pass(...)`
+
+- Runs one image through the convolutional filters, flattening step, hidden layer, output layer, and softmax. It returns the intermediate values needed for loss calculation and training.
+
+18. `update_hidden_layer(...)`
+
+- Sends the prediction error backward through the output layer and updates the hidden-layer weights and biases.
+
+19. `train_one_batch(...)`
+
+- Processes one minibatch, averages the gradients from its images, and updates the hidden and output layers once.
+
+20. `shuffle_data(images, labels, rng)`
+
+- Randomly reorders the images and labels using the same permutation so that each image stays paired with its label.
+
+21. `create_minibatches(images, labels, batch_size)`
+
+- Divides the shuffled data into smaller groups for minibatch training.
+
+22. `train_one_epoch(...)`
+
+- Shuffles the training data, divides it into minibatches, trains on each minibatch, and returns the average loss for the epoch. It has currently been tested on a small subset of the training data.
+
 ## The Major Pipeline So Far:
 
 ```text
-CSV row
-    -> 28X28 image
-    -> 20 feature maps of 20 X 20
-    -> 8000 flattened values
+CSV files
+   ↓
+Load images and labels
+   ↓
+Combine digit files
+   ↓
+Shuffle training data
+   ↓
+Create minibatches
+   ↓
+For one image:
+    28×28 image
+       ↓
+    20 convolution filters
+       ↓
+    20×20×20 feature maps
+       ↓
+    flatten to 8,000 values
+       ↓
+    hidden layer with k neurons
+       ↓
+    ReLU activation
+       ↓
+    10 output logits
+       ↓
+    softmax probabilities
+       ↓
+    cross-entropy loss
+       ↓
+    update output and hidden weights
 ```
 
 
@@ -192,9 +254,16 @@ Training labels shape: (10000,)
 - [x] Load the supplied filters
 - [x] Load individual digit CSV files
 - [x] Combine the ten training files into one training set
-- [X] Load and combine the validation files
-- [X] Flatten feature maps
-- [X] Implement the hidden layer and output layer
-- [X] Implement softmax and training updates
-- [ ] Add minibatch training and shuffling
-- [ ] Add epoch evaluation and confusion-matrix reporting
+- [x] Load and combine the validation files
+- [x] Flatten feature maps
+- [x] Implement the hidden layer and output layer
+- [x] Implement softmax and loss calculation
+- [x] Implement forward propagation
+- [x] Implement hidden and output layer updates
+- [x] Shuffle training data
+- [x] Create minibatches
+- [x] Train on one minibatch
+- [x] Test the epoch-training loop on a small subset
+- [ ] Train for a full epoch using all training data
+- [ ] Evaluate the validation set
+- [ ] Add confusion-matrix reporting
