@@ -34,6 +34,112 @@ The files are separated by digit, so `train3.csv` and `valid3.csv` contain examp
 
 `filters.txt` contains the supplied 20 filters, each with shape 9×9. The file includes `# New slice` comment lines and is loaded by `load_filters()`.
 
+## Functions
+
+1. `apply_filter(image, filter_)`
+
+- Applies one 9 X 9 filter to a 28 X 28 image. It slides across the image and produces one 20 X 20 feature map.
+
+2. `apply_all_filters(image, filters)`
+
+- Applies all 20 filters to one image by repeatedly calling apply_filter()
+
+Output shape:
+
+```text
+(20, 20, 20)
+```
+
+3. `load_filters(file_path)`
+
+- Loads the supplied values from filters.txt, reshapes them, and returns:
+
+```text
+(20, 9, 9)
+```
+
+4. `load_digit_file(file_path)`
+
+- Loads one CSV file, separates the label column from the 784 pixel values, and reshapes the pixels into 28 x 28 images.
+
+For `train0.csv`:
+
+```text
+images: (1000, 28, 28)
+labels: (1000,)
+```
+
+5. `load_dataset(data_directory, split)`
+
+- Loads all ten files for a split, such as `train0.csv` through `train9.csv`, and combines them into one dataset.
+
+Training output:
+
+```text
+images: (10000, 28, 28)
+labels: (10000,)
+```
+
+If can also be used for the validation files with:
+
+```python
+load_dataset(data_directory, "valid")
+```
+
+6. `flatten_feature_maps(feature_maps)`
+
+- Converts one image's feature maps from:
+
+```text
+(20, 20, 20)
+```
+
+into:
+
+```text
+(8000,)
+```
+
+7. `main()`
+
+Runs the current tests and demonstrations: creates the synthetic image, applies filters, loads the supplied filters, and load the data.
+
+8. `relu(values)`
+
+- Applies the ReLU activation function. Negative values become zero, while positive values remain unchanged.
+
+9 `hidden_layer(inputs, weights, biases)`
+
+- Computes the hidden layer values by multiplying the flattened feature vector by the hidden-layer weights, adding the biases, and applying ReLU. The hidden layer contains `k` neurons.
+
+10. `output_layer(hidden_values, weights, biases)`
+
+- Computes the 10 output logits by multiplying the hidden-layer values by the output weights and adding the output biases. Each output corresponds to one digit from 0 through 9. Softmax will convert these logits into probabilities.
+
+11. `softmax(logits)`
+
+Converts the ten output logits into probabilities. The probabilities add up to 1, and the largest probability represents the network's predicted digit.
+
+12. `cross_entropy_loss(probabilities, label)`
+
+- Measures how incorrect a prediction is. The loss is small when the correct digit has a high probability and large when the correct digit has a low probability.
+
+13. 
+
+- `update_output_layer(hidden_values, probabilities, label, output_weights, output_biases, learning_rate)`
+
+  Updates the output-layer weights and biases after one prediction. It compares the predicted probabilities with the correct label, calculates the output-layer gradients, and adjusts the parameters using the learning rate.
+
+## The Major Pipeline So Far:
+
+```text
+CSV row
+    -> 28X28 image
+    -> 20 feature maps of 20 X 20
+    -> 8000 flattened values
+```
+
+
 ## Requirements
 
 - Python 3
@@ -86,9 +192,9 @@ Training labels shape: (10000,)
 - [x] Load the supplied filters
 - [x] Load individual digit CSV files
 - [x] Combine the ten training files into one training set
-- [ ] Load and combine the validation files
-- [ ] Flatten feature maps
-- [ ] Implement the hidden layer and output layer
-- [ ] Implement softmax and training updates
+- [X] Load and combine the validation files
+- [X] Flatten feature maps
+- [X] Implement the hidden layer and output layer
+- [X] Implement softmax and training updates
 - [ ] Add minibatch training and shuffling
 - [ ] Add epoch evaluation and confusion-matrix reporting

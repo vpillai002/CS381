@@ -53,7 +53,90 @@ def load_dataset(data_directory: str, split: str
     images = np.concatenate(all_images, axis=0)
     labels = np.concatenate(all_labels, axis=0)
 
-    return images, labels  
+    return images, labels
+
+def flatten_feature_maps(feature_maps: np.ndarray) -> np.ndarray:
+    return feature_maps.reshape(-1)  
+
+def relu(values: np.ndarray) -> np.ndarray:
+    return np.maximum(0, values)
+
+def hidden_layer(
+        inputs: np.ndarray,
+        weights: np.ndarray,
+        biases: np.ndarray
+) -> np.ndarray:
+    values = inputs @ weights + biases
+    return relu(values)
+
+def output_layer(hidden_values: np.ndarray,
+                 weights: np.ndarray,
+                 biases: np.ndarray
+) -> np.ndarray:
+    return hidden_values @ weights + biases
+
+def softmax(logits: np.ndarray) -> np.ndarray:
+    shifted_logits = logits - np.max(logits)
+    exponentials = np.exp(shifted_logits)
+    return exponentials / np.sum(exponentials)
+
+def cross_entropy_loss(
+        probabilities: np.ndarray,
+        label: int
+) -> float:
+    return -np.log(probabilities[label])
+
+def update_output_layer(
+    hidden_values: np.ndarray,
+    probabilities: np.ndarray,
+    label: int,
+    output_weights: np.ndarray,
+    output_biases: np.ndarray,
+    learning_rate: float
+) -> tuple[np.ndarray, np.ndarray]:
+    output_gradient = probabilities.copy()
+    output_gradient[label] -= 1
+
+    output_weight_gradient = np.outer(
+        hidden_values,
+        output_gradient
+    )
+
+    output_bias_gradient = output_gradient
+
+    output_weights = (
+        output_weights
+        - learning_rate * output_weight_gradient
+    )
+
+    output_biases = (
+        output_biases
+        - learning_rate * output_bias_gradient
+    )
+
+    return output_weights, output_biases
+
+def shuffle_data(
+        images: np.ndarray,
+        labels: np.ndarray,
+        rng: np.random.Generator
+) -> tuple[np.ndarray, np.ndarray]:
+    permutation = rng.permutation(len(images))
+
+    return images[permutation], labels[permutation]
+
+def create_minibatches(
+    images: np.ndarray,
+    labels: np.ndarray,
+    batch_size: int
+):
+    for start in range(0, len(images), batch_size):
+        end = start + batch_size
+
+        yield (
+            images[start:end],
+            labels[start:end]
+        )
 
 def main() -> None:
     # A blank 28X28 image with a centered 9X9 square
@@ -100,6 +183,94 @@ def main() -> None:
     print("Training labels shape:", train_labels.shape)
     print("Training label counts:", np.bincount(train_labels))
 
+    valid_images, valid_labels = load_dataset(data_directory, "valid")
+
+    print("Validation images shape:", valid_images.shape)
+    print("Validation labels shape:", valid_labels.shape)
+    print("Validation label counts:", np.bincount(valid_labels))
+
+    flattened = flatten_feature_maps(feature_maps)
+
+    print("flattened feature maps shape:", flattened.shape)
+
+    k = 50
+    rng = np.random.default_rng(0)
+
+    hidden_weights = rng.normal(
+        0, 0.01, size=(8000, k)
+    )
+    hidden_biases = np.zeros(k)
+
+    output_weights = rng.normal(
+        0, 0.01, size=(k, 10)
+    )
+    output_biases = np.zeros(10)
+
+    # Test one real trainging image
+    image = train_images[0] / 255.0
+    label = train_labels[0]
+
+    feature_maps = apply_all_filters(image, filters)
+    flattened = flatten_feature_maps(feature_maps)
+
+    hidden_values = hidden_layer(
+        flattened,
+        hidden_weights,
+        hidden_biases
+    )
+
+    logits = output_layer(
+        hidden_values,
+        output_weights,
+        output_biases
+    )
+
+    probabilities = softmax(logits)
+    loss = cross_entropy_loss(probabilities, label)
+
+    print("Probabilities shape:", probabilities.shape)
+    print("Probability total:", probabilities.sum())
+    print("Loss:", loss)
+
+    learning_rate = 0.01
+
+    old_output_weights = output_weights.copy()
+
+    output_weights, output_biases = update_output_layer(
+        hidden_values,
+        probabilities,
+        label,
+        output_weights,
+        output_biases,
+        learning_rate
+    )    
+
+    print("Output weights changed:", 
+          not np.array_equal(old_output_weights, output_weights))
+
+    rng = np.random.default_rng(0)
+
+    shuffled_images, shuffled_labels = shuffle_data(
+        train_images,
+        train_labels,
+        rng
+    )
+
+    print("Shuffled images shape:", shuffled_images.shape)
+    print("shuffled labels shape:", shuffled_images.shape)
+
+    batch_size = 32
+
+    batches = create_minibatches(
+        shuffled_images,
+        shuffled_labels,
+        batch_size
+    )
+
+    first_batch_images, first_batch_labels = next(batches)
+
+    print("First batch images shape:", first_batch_images.shape)
+    print("First batch labels shape:", first_batch_labels.shape)
 
 if __name__ == "__main__":
     main()
